@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for metadata
           submodules: true
@@ -45,7 +45,7 @@ jobs:
         run: sudo apt-get install -y ${{ inputs.apt_packages }}
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
@@ -56,7 +56,7 @@ jobs:
 
       - name: Run pre-commit
         if: ${{ hashFiles('.pre-commit-config.yaml') != '' }}
-        uses: pre-commit/action@v3.0.1
+        uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
       - name: Install tox
         if: ${{ hashFiles('tox.ini') != '' }}
@@ -74,7 +74,7 @@ jobs:
 
       - name: Upload
         if: inputs.upload && ( github.event_name == 'push' || github.event_name == 'workflow_dispatch' )
-        uses: lsst-sqre/ltd-upload@v1
+        uses: lsst-sqre/ltd-upload@5ffc01e0a6e105af3a8b64078d1993756ec2f911 # v1.2.3
         with:
           project: ${{ env.PROJECT }}
           dir: "_build/html"
