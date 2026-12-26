@@ -30,6 +30,12 @@ name: CI
         description: "LTD password"
         required: true
 
+# The workflow needs only to read the calling repository. A called workflow
+# cannot hold more than its caller grants, so a calling job that sets its own
+# `permissions:` must include `contents: read`.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,10 +45,17 @@ jobs:
         with:
           fetch-depth: 0 # full history for metadata
           submodules: true
+          persist-credentials: false
 
       - name: Install apt packages
-        if: ${{ inputs.apt_packages}}
-        run: sudo apt-get install -y ${{ inputs.apt_packages }}
+        if: ${{ inputs.apt_packages }}
+        env:
+          APT_PACKAGES: ${{ inputs.apt_packages }}
+        # The input is a space-delimited list, so it is split into words on
+        # purpose.
+        run: |
+          # shellcheck disable=SC2086
+          sudo apt-get install -y $APT_PACKAGES
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -63,14 +76,19 @@ jobs:
         run: |
           python -m pip install tox
 
+      # Runs the caller's command(s) as a script with the same shell options
+      # as a `run:` step (`bash -e`).
       - name: Build
-        run: |
-          ${{ inputs.build_command }}
+        env:
+          BUILD_COMMAND: ${{ inputs.build_command }}
+        run: bash -e -c "$BUILD_COMMAND"
 
       - name: Convert handle to lowercase
         id: lowercase
+        env:
+          HANDLE: ${{ inputs.handle }}
         run: |
-          echo "PROJECT=$(echo ${{ inputs.handle }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+          echo "PROJECT=$(printf '%s' "$HANDLE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
       - name: Upload
         if: inputs.upload && ( github.event_name == 'push' || github.event_name == 'workflow_dispatch' )
