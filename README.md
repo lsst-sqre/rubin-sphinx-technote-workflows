@@ -36,10 +36,56 @@ jobs:
 - `ltd_username` (required). The account username for the LTD service. Generally this is the org-wide GitHub Actions Secret, `ltd_username: ${{ secrets.LTD_USERNAME }}`. If `inputs.upload` is `false`, this can be left as an empty string.
 - `ltd_password` (required). The account password for the LTD service. Generally this is the org-wide GitHub Actions Secret, `ltd_username: ${{ secrets.LTD_PASSWORD }}`. If `inputs.upload` is `false`, this can be left as an empty string.
 
+### Jobs and permissions
+
+The workflow runs two jobs, which appear in the calling repository as `<calling job> / build` and `<calling job> / upload`:
+
+- `build` checks out the technote, installs its `requirements.txt`, runs pre-commit (if the repository has a `.pre-commit-config.yaml`) and runs the build command. It has a read-only token (`contents: read`) and no secrets.
+- `upload` uploads the HTML from `build` to _LSST the Docs_ with the `ltd_username` and `ltd_password` secrets. It runs for `push` and `workflow_dispatch` events when `upload` is enabled, and is skipped otherwise. It does not check out the repository. If only the upload fails, re-run that job on its own.
+
+The calling job needs no `permissions` key. If it sets one, it must include `contents: read`.
+
 ## Developer guide
 
 This repository enables us to centrally maintain the GitHub Actions workflows for Sphinx/reStructuredText technotes through [reusable workflows](https://docs.github.com/en/actions/using-workflows/reusing-workflows).
 
-Create new releases using the GitHub Releases UI and assign a tag with a semantic version, including a `v` prefix. Choose the semantic version based on compatibility for users of this workflow. If existing technotes will no longer operate under a new version of this workflow, bump the major version to `v2`.
+Technotes call `ci.yaml` at the floating `v1` tag, so a release reaches every technote as soon as `v1` moves. Keep the inputs, secrets and job names of the workflow compatible within a major version. If existing technotes will no longer operate under a new version of this workflow, bump the major version to `v2`.
 
-When a release is made, a new major version tag (i.e. `v1`, `v2`) is also made or moved using [nowactions/update-majorver](https://github.com/marketplace/actions/update-major-version).
+To try a change before releasing it, point the workflow of a technote at the branch or commit, on a branch of that technote:
+
+```yaml
+uses: lsst-sqre/rubin-sphinx-technote-workflows/.github/workflows/ci.yaml@tickets/DM-00000
+```
+
+### Releasing
+
+1. Merge the change to `main` through a pull request.
+2. Create a release on `main` using the GitHub Releases UI and assign a new tag with a semantic version of the form `vX.Y.Z`. Choose the semantic version based on compatibility for users of this workflow.
+3. The tag starts the [Update Major Version Tag](.github/workflows/this-release.yaml) workflow, whose `release` job waits for approval in the `release` environment. Approve it from the workflow run page (**Review deployments**). The job then moves the major version tag (i.e. `v1`) to the release, or creates it for a new major version.
+
+The tag must have exactly the form `vX.Y.Z` and point to a commit on `main`, or the job stops without moving the major version tag.
+
+Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
+
+### Release configuration
+
+The `release` job runs no code from the repository. The pieces it depends on are repository settings:
+
+| Setting | Purpose |
+| ------- | ------- |
+| `release` environment | Required reviewer, no administrator bypass, deployments limited to `v*.*.*` tags. |
+| `RELEASE_DEPLOY_KEY` secret of the `release` environment | Private half of a deploy key with write access, used only to push the floating `vX` tag. It is readable only by a job running in the environment, so only after approval. |
+| Tag ruleset for `vX.Y.Z` | Blocks updating and deleting version tags. Anyone with write access can still create them. |
+| Tag ruleset for the floating major tags | Restricts creating, updating and deleting `vX` tags to its bypass list, which should hold deploy keys only so that the `release` job is the one way to move them. The `GITHUB_TOKEN` is not on it. |
+| Branch ruleset for `main` | Requires a pull request and blocks force pushes and deletion. |
+
+To create or rotate the deploy key:
+
+```sh
+ssh-keygen -t ed25519 -N '' -C 'rubin-sphinx-technote-workflows release' -f release-deploy-key
+gh repo deploy-key add release-deploy-key.pub --repo lsst-sqre/rubin-sphinx-technote-workflows --allow-write --title 'Release workflow (major tag)'
+gh secret set RELEASE_DEPLOY_KEY --repo lsst-sqre/rubin-sphinx-technote-workflows --env release < release-deploy-key
+rm release-deploy-key release-deploy-key.pub
+```
+
+When rotating, delete the old key with `gh repo deploy-key delete`.
