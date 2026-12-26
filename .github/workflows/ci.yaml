@@ -1,5 +1,20 @@
 name: CI
 
+# Builds a Sphinx technote and uploads the HTML to LSST the Docs.
+#
+# The work is split between two jobs by privilege:
+#   * `build` checks out the technote, installs its dependencies and runs
+#     pre-commit and the build command. It gets a read-only token that is not
+#     persisted into the checkout, and no secrets. When the run uploads, it
+#     hands the built site to `upload` as an artifact.
+#   * `upload` holds the LTD credentials, on the upload step alone. It must
+#     NEVER check out the repository or run code from the repository, its
+#     dependencies or the artifact: it only unpacks the site and uploads it.
+#     Keep it that way when editing this file.
+#
+# Technotes call this workflow at `@v1` and rely on its inputs, secrets and
+# job names. Keep them compatible within a major version.
+
 "on":
   workflow_call:
     inputs:
@@ -83,18 +98,73 @@ jobs:
           BUILD_COMMAND: ${{ inputs.build_command }}
         run: bash -e -c "$BUILD_COMMAND"
 
+      # The site is handed over as one tar archive, which keeps every file
+      # as built, including dotfiles and file names that an artifact cannot
+      # hold directly. Symbolic links are stored as the files they point to.
+      - name: Archive the site
+        if: inputs.upload && ( github.event_name == 'push' || github.event_name == 'workflow_dispatch' )
+        run: tar --dereference --hard-dereference -C _build/html -cf "$RUNNER_TEMP/html.tar" .
+
+      - name: Store the site for the upload job
+        if: inputs.upload && ( github.event_name == 'push' || github.event_name == 'workflow_dispatch' )
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: technote-html-${{ inputs.handle }}
+          path: ${{ runner.temp }}/html.tar
+          if-no-files-found: error
+          # Long enough to re-run a failed upload on its own.
+          retention-days: 7
+
+  # Holds the LTD credentials. Must not check out the repository or run
+  # repository or dependency code (see the notes at the top of this file).
+  upload:
+    needs: build
+    if: inputs.upload && ( github.event_name == 'push' || github.event_name == 'workflow_dispatch' )
+    runs-on: ubuntu-latest
+    # The upload authenticates with the LTD credentials, not the GITHUB_TOKEN.
+    permissions: {}
+
+    steps:
+      - name: Download the site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: technote-html-${{ inputs.handle }}
+          path: ${{ runner.temp }}/site
+
+      # The archive is used as data only. It is unpacked into an otherwise
+      # empty workspace and must hold nothing but regular files and
+      # directories.
+      - name: Unpack the site
+        run: |
+          archive="$RUNNER_TEMP/site/html.tar"
+          tar -tvf "$archive" > "$RUNNER_TEMP/site/listing.txt"
+          if grep -qv '^[-d]' "$RUNNER_TEMP/site/listing.txt"; then
+            echo "::error::The site archive holds something other than regular files and directories."
+            exit 1
+          fi
+          mkdir -p _build/html
+          tar -xf "$archive" -C _build/html --no-same-owner --no-same-permissions
+
+      # The handle becomes the LTD project name and the lsst.io subdomain.
       - name: Convert handle to lowercase
-        id: lowercase
+        id: project
         env:
           HANDLE: ${{ inputs.handle }}
         run: |
-          echo "PROJECT=$(printf '%s' "$HANDLE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+          export LC_ALL=C
+          project="$(printf '%s' "$HANDLE" | tr '[:upper:]' '[:lower:]')"
+          case "$project" in
+            '' | -* | *[!a-z0-9-]*)
+              echo "::error::The handle input must contain only letters, digits and hyphens."
+              exit 1
+              ;;
+          esac
+          echo "project=$project" >> "$GITHUB_OUTPUT"
 
       - name: Upload
-        if: inputs.upload && ( github.event_name == 'push' || github.event_name == 'workflow_dispatch' )
         uses: lsst-sqre/ltd-upload@5ffc01e0a6e105af3a8b64078d1993756ec2f911 # v1.2.3
         with:
-          project: ${{ env.PROJECT }}
+          project: ${{ steps.project.outputs.project }}
           dir: "_build/html"
           username: ${{ secrets.ltd_username }}
           password: ${{ secrets.ltd_password }}
