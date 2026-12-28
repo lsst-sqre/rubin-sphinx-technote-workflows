@@ -65,7 +65,7 @@ uses: lsst-sqre/rubin-sphinx-technote-workflows/.github/workflows/ci.yaml@ticket
 
 The tag must have exactly the form `vX.Y.Z` and point to a commit on `main`, or the job stops without moving the major version tag.
 
-Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
+Only a repository administrator can create a `vX.Y.Z` tag, so an administrator publishes the release. Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
 
 ### Release configuration
 
@@ -76,7 +76,8 @@ The `release` job runs no code from the repository. The pieces it depends on are
 | `release` environment | Required reviewer, no administrator bypass, deployments limited to `v*.*.*` tags. |
 | Release GitHub App (`rubin-sphinx-technote-workflows-release`) | Owned by the organization and installed on this repository only, with the single permission "Contents: Read and write". It is used only to push the floating `vX` tag. |
 | `RELEASE_APP_CLIENT_ID` variable and `RELEASE_APP_PRIVATE_KEY` secret of the `release` environment | The App's client ID and private key. The key is readable only by a job running in the environment, so only after approval. The job exchanges it for a one-hour token limited to this repository. |
-| Tag ruleset for `vX.Y.Z` | Blocks updating and deleting version tags. Anyone with write access can still create them. |
+| Tag ruleset for `vX.Y.Z` | Blocks updating and deleting version tags. |
+| Tag ruleset for creating `vX.Y.Z` | Restricts creating version tags to repository administrators. A tag starts the release workflow and is what Dependabot offers to users of the workflow, so no other credential with write access (the release App, a workflow's `GITHUB_TOKEN`) may add one. It is a separate ruleset so that its bypass does not extend to updating or deleting. |
 | Tag ruleset for the floating major tags | Restricts creating, updating and deleting `vX` tags to its bypass list, which should hold the release App only so that the `release` job is the one way to move them. The `GITHUB_TOKEN` is not on it. |
 | Branch ruleset for `main` | Requires a pull request and blocks force pushes and deletion. |
 
