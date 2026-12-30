@@ -97,7 +97,7 @@ Neither job of the release workflow checks the repository out or runs code from 
 | Setting | Purpose |
 | ------- | ------- |
 | `release` environment | Required reviewer, no administrator bypass, deployments limited to `v*.*.*` tags. |
-| Release GitHub App (`rubin-sphinx-technote-workflows-release`) | Owned by the organization and installed on this repository only, with the single permission "Contents: Read and write". It is used only to push the floating `vX` tag. |
+| Release GitHub App (`rubin-sphinx-technote-wf-release`) | Owned by the organization and installed on this repository only, with the single permission "Contents: Read and write". It is used only to push the floating `vX` tag. |
 | `RELEASE_APP_CLIENT_ID` variable and `RELEASE_APP_PRIVATE_KEY` secret of the `release` environment | The App's client ID and private key. The key is readable only by a job running in the environment, so only after approval. The job exchanges it for a one-hour token limited to this repository. |
 | Tag ruleset for `vX.Y.Z` | Blocks updating and deleting version tags. |
 | Tag ruleset for creating `vX.Y.Z` | Restricts creating version tags to repository administrators. A tag starts the release workflow and is what Dependabot offers to users of the workflow, so no other credential with write access (the release App, a workflow's `GITHUB_TOKEN`) may add one. It is a separate ruleset so that its bypass does not extend to updating or deleting. |
@@ -107,7 +107,7 @@ Neither job of the release workflow checks the repository out or runs code from 
 
 To set up the release App (an organization owner does this once):
 
-1. Register a GitHub App owned by `lsst-sqre` named `rubin-sphinx-technote-workflows-release`. Set the homepage URL to this repository, turn the webhook off, grant the repository permission "Contents: Read and write" and nothing else, and choose "Only on this account".
+1. Register a GitHub App owned by `lsst-sqre` named `rubin-sphinx-technote-wf-release` (GitHub limits an App's name to 34 characters, which the repository's full name would exceed). Set the homepage URL to this repository, turn the webhook off, grant the repository permission "Contents: Read and write" and nothing else, and choose "Only on this account".
 2. Install the App on `lsst-sqre` with only this repository selected.
 3. Generate a private key for the App, then store the App's client ID and the key in the `release` environment:
 
