@@ -7,3 +7,6 @@ updates:
       day: 'thursday'
       time: '09:00'
       timezone: America/Toronto
+    # Wait a week after an action is released before proposing it.
+    cooldown:
+      default-days: 7
