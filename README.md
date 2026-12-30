@@ -57,19 +57,40 @@ To try a change before releasing it, point the workflow of a technote at the bra
 uses: lsst-sqre/rubin-sphinx-technote-workflows/.github/workflows/ci.yaml@tickets/DM-00000
 ```
 
+### Changelog
+
+A pull request that changes what a technote gets from the workflow adds a changelog fragment, `changelog.d/<date>_<topic>.md`, that says what a technote calling the workflow will notice (`uvx scriv create` scaffolds one from the template). The fragments are collected into [CHANGELOG.md](CHANGELOG.md) with [scriv](https://scriv.readthedocs.io) when a release is prepared, and the version's section becomes the notes of the GitHub release. The scriv configuration is `changelog.d/scriv.ini`.
+
+Dependabot pull requests add no fragment. An action that the workflow runs is code that runs in every technote, so its updates are written into the changelog when the release is prepared.
+
 ### Releasing
 
-1. Merge the change to `main` through a pull request.
-2. Create a release on `main` using the GitHub Releases UI and assign a new tag with a semantic version of the form `vX.Y.Z`. Choose the semantic version based on compatibility for users of this workflow.
-3. The tag starts the [Update Major Version Tag](.github/workflows/this-release.yaml) workflow, whose `release` job waits for approval in the `release` environment. Approve it from the workflow run page (**Review deployments**). The job then moves the major version tag (i.e. `v1`) to the release, or creates it for a new major version.
+A release reaches every technote as soon as `v1` moves, and this repository has no tests of its own. Before releasing, run the commit to be released from a technote as described above, referenced by its commit SHA, and check that the `build` and `upload` jobs pass.
 
-The tag must have exactly the form `vX.Y.Z` and point to a commit on `main`, or the job stops without moving the major version tag.
+1. On a branch, write a fragment for each action update that has none, then run:
 
-Only a repository administrator can create a `vX.Y.Z` tag, so an administrator publishes the release. Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
+   ```sh
+   uvx scriv collect --version X.Y.Z
+   ```
+
+   This moves the fragments into a new `## X.Y.Z (date)` section at the top of `CHANGELOG.md` and deletes them. Choose the semantic version based on compatibility for users of this workflow. Review and edit the section, which becomes the release notes word for word, then open a pull request and merge it. The date in the heading is the day the tag is pushed.
+2. Tag `vX.Y.Z` on `main` and push the tag with `git`, naming the commit so that it does not depend on what is checked out:
+
+   ```sh
+   git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z
+   ```
+
+   The tag must have exactly that form and point to a commit on `main`, and only a repository administrator can create it. A version tag cannot be moved or deleted afterwards, so a tag on the wrong commit uses up that version. Do not create the tag by publishing a release from the Releases page: that release is public before the checks and the approval have happened.
+3. The tag starts the [Release](.github/workflows/this-release.yaml) workflow, which runs two jobs:
+   - `verify` checks that the tag has the form `vX.Y.Z`, points to a commit on `main` and would move the major version tag forward, that no fragments remain in `changelog.d/`, and that `CHANGELOG.md` has a non-empty `## X.Y.Z` section. Its summary shows the release notes.
+   - `release` waits for approval in the `release` environment and repeats the checks. It then moves the major version tag (i.e. `v1`) to the release, or creates it for a new major version, and creates the GitHub release with the changelog section as its notes. It moves the major version tag forward only: it stops if the tag points to a commit that is not an ancestor of the release, so approving an older release late, or re-running an old run, cannot take `v1` back. If a GitHub release already exists for the tag, the job leaves it as it is and still moves the major version tag.
+4. Approve the `release` job from the workflow run page (**Review deployments**).
+
+Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
 
 ### Release configuration
 
-The `release` job runs no code from the repository. The pieces it depends on are repository settings:
+Neither job of the release workflow checks the repository out or runs code from it: they read the tags, `main` and `CHANGELOG.md` from git as data. The `release` job creates the GitHub release with its own `GITHUB_TOKEN` (`contents: write`). The other pieces it depends on are repository settings:
 
 | Setting | Purpose |
 | ------- | ------- |
