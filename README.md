@@ -61,7 +61,7 @@ uses: lsst-sqre/rubin-sphinx-technote-workflows/.github/workflows/ci.yaml@ticket
 
 A pull request that changes what a technote gets from the workflow adds a changelog fragment, `changelog.d/<date>_<topic>.md`, that says what a technote calling the workflow will notice (`uvx scriv create` scaffolds one from the template). The fragments are collected into [CHANGELOG.md](CHANGELOG.md) with [scriv](https://scriv.readthedocs.io) when a release is prepared, and the version's section becomes the notes of the GitHub release. The scriv configuration is `changelog.d/scriv.ini`.
 
-Dependabot pull requests add no fragment. An action that the workflow runs is code that runs in every technote, so its updates are written into the changelog when the release is prepared.
+Dependabot pull requests add no fragment. An action that the workflow runs is code that runs in every technote, so its updates are written into the changelog when the release is prepared. `.claude/skills/release/scripts/unreleased.sh` lists each action whose version changed since the last release.
 
 ### Releasing
 
@@ -85,6 +85,8 @@ A release reaches every technote as soon as `v1` moves, and this repository has 
    - `verify` checks that the tag has the form `vX.Y.Z`, points to a commit on `main` and would move the major version tag forward, that no fragments remain in `changelog.d/`, and that `CHANGELOG.md` has a non-empty `## X.Y.Z` section. Its summary shows the release notes.
    - `release` waits for approval in the `release` environment and repeats the checks. It then moves the major version tag (i.e. `v1`) to the release, or creates it for a new major version, and creates the GitHub release with the changelog section as its notes. It moves the major version tag forward only: it stops if the tag points to a commit that is not an ancestor of the release, so approving an older release late, or re-running an old run, cannot take `v1` back. If a GitHub release already exists for the tag, the job leaves it as it is and still moves the major version tag.
 4. Approve the `release` job from the workflow run page (**Review deployments**).
+
+The `release` skill in `.claude/skills/release/` takes Claude Code through these steps, and its `check-release.sh X.Y.Z` script runs the changelog checks of the `verify` job before the tag is pushed.
 
 Release tags are permanent: a tag ruleset blocks moving or deleting `vX.Y.Z` tags, and releases are immutable. If a release is wrong, fix it in a new version.
 
