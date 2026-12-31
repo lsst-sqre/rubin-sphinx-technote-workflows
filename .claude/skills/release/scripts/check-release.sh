@@ -114,9 +114,9 @@ version_re() {
 # at its names in backticks. The text between two names belongs to the name
 # before it, except for a closing "version X of [the]", which belongs to the
 # name after it. The text before the first name of a line and after its last
-# name belongs to that name. A version written in backticks is read as text,
-# not as a name. One line can name several actions, so a version that
-# belongs to a neighbour says nothing about this name.
+# name belongs to that name. One line can name several actions, so a version
+# that belongs to a neighbour says nothing about this name. A version that
+# is itself in backticks is text, not a name.
 own_text() {
   printf '%s\n' "$notes" | awk -v name="$1" '
     # Cut the text between two names: `head` is for the name before it,
@@ -131,11 +131,20 @@ own_text() {
       }
     }
     {
-      line = $0
-      while (match(line, /`v?[0-9][0-9A-Za-z.+!_-]*`/)) {
-        line = substr(line, 1, RSTART - 1) " " substr(line, RSTART + 1, RLENGTH - 2) " " substr(line, RSTART + RLENGTH)
+      # raw[2], raw[4], ... are the spans in backticks. A span that is a
+      # version is joined to the text on both sides of it.
+      n = split($0, raw, "`")
+      m = 1
+      part[1] = raw[1]
+      for (i = 2; i <= n; i += 2) {
+        if (i < n && raw[i] != name && raw[i] ~ /^v?[0-9][0-9A-Za-z.+!_-]*$/) {
+          part[m] = part[m] " " raw[i] " " raw[i + 1]
+        } else {
+          part[++m] = raw[i]
+          part[++m] = (i < n ? raw[i + 1] : "")
+        }
       }
-      n = split(line, part, "`")
+      n = m
       for (i = 2; i <= n; i += 2) {
         if (part[i] != name) continue
         if (i == 2) {
