@@ -57,10 +57,13 @@ yourself. That approval is the human check on the release.
    pull requests add no fragment, so write one now for the actions that the
    fragments do not cover (`changelog.d/<date>_actions.md`, under
    `### Other changes`): "The workflow runs version 7.0.1 of
-   `actions/checkout`, up from version 4." Name each action in backticks,
-   give its version now and its version in the last release on the same
-   line, and say what a technote will notice, if anything. Do the same for a
-   workflow change that has no fragment to explain it.
+   `actions/checkout`, up from version 4." Name each action in backticks
+   and give each one its own version, straight after its name or as
+   "version X of" before it. `check-release.sh` reads a version as
+   belonging to the name it stands next to, so one version for two names
+   ("`a` and `b` 7.0.1") fails for one of them. Add the version in the last
+   release, and say what a technote will notice, if anything. Do the same
+   for a workflow change that has no fragment to explain it.
 2. Choose the version from the fragments: a "New features" entry is a minor
    version, anything else a patch. A "Backwards-incompatible changes" entry
    is a new major version, which no technote receives: each stays on the
