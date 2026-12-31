@@ -57,10 +57,13 @@ yourself. That approval is the human check on the release.
    pull requests add no fragment, so write one now for the actions that the
    fragments do not cover (`changelog.d/<date>_actions.md`, under
    `### Other changes`): "The workflow runs version 7.0.1 of
-   `actions/checkout`, up from version 4." Name each action in backticks,
-   give its version now and its version in the last release on the same
-   line, and say what a technote will notice, if anything. Do the same for a
-   workflow change that has no fragment to explain it.
+   `actions/checkout`, up from version 4." Name each action in backticks
+   and give each one its own version, straight after its name or as
+   "version X of" before it. `check-release.sh` reads a version as
+   belonging to the name it stands next to, so one version for two names
+   ("`a` and `b` 7.0.1") fails for one of them. Add the version in the last
+   release, and say what a technote will notice, if anything. Do the same
+   for a workflow change that has no fragment to explain it.
 2. Choose the version from the fragments: a "New features" entry is a minor
    version, anything else a patch. A "Backwards-incompatible changes" entry
    is a new major version, which no technote receives: each stays on the
@@ -71,10 +74,11 @@ yourself. That approval is the human check on the release.
    leaves under one heading (it separates them with a blank line), and
    rewrite entries that describe the same thing twice, such as two updates
    of one action. The section becomes the release notes, word for word.
-4. Run `.claude/skills/release/scripts/check-release.sh X.Y.Z HEAD` and fix
-   what it reports.
-5. Commit as `Collect changelog for X.Y.Z` and open a pull request titled
-   `DM-XXXXX: Prepare the X.Y.Z release`.
+4. Commit as `Collect changelog for X.Y.Z`.
+5. Run `.claude/skills/release/scripts/check-release.sh X.Y.Z HEAD` and fix
+   what it reports. It reads the commit, not the working tree, so commit
+   each fix before running it again.
+6. Open a pull request titled `DM-XXXXX: Prepare the X.Y.Z release`.
 
 ## 3. Wait for the user's review, then merge
 
@@ -86,7 +90,8 @@ tag is pushed. Then wait for one of:
 - The user merges it. Go on to step 4.
 - The user tells you to merge it. Merge it as below.
 - The user changes the wording on the branch, or asks you to. After every
-  change, run `check-release.sh X.Y.Z HEAD` again and tell them the result.
+  change, once it is committed and in your clone, run
+  `check-release.sh X.Y.Z HEAD` again and tell them the result.
 
 If the user asked to auto-run the release, merge it as below without
 waiting.
@@ -101,9 +106,9 @@ To merge, first bring the branch up to date:
   back to the user unless the release is auto-run. If a reusable workflow
   changed, go back to step 1 for the new commit.
 
-Then run `check-release.sh X.Y.Z HEAD` once more and merge with
-`gh pr merge <n> --merge --delete-branch` (merge commits only). The
-repository runs no checks on pull requests.
+Commit and push what you changed, then run `check-release.sh X.Y.Z HEAD`
+once more and merge with `gh pr merge <n> --merge --delete-branch` (merge
+commits only). The repository runs no checks on pull requests.
 
 ## 4. Tag, and ask for the approval
 
