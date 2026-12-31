@@ -74,10 +74,11 @@ yourself. That approval is the human check on the release.
    leaves under one heading (it separates them with a blank line), and
    rewrite entries that describe the same thing twice, such as two updates
    of one action. The section becomes the release notes, word for word.
-4. Run `.claude/skills/release/scripts/check-release.sh X.Y.Z HEAD` and fix
-   what it reports.
-5. Commit as `Collect changelog for X.Y.Z` and open a pull request titled
-   `DM-XXXXX: Prepare the X.Y.Z release`.
+4. Commit as `Collect changelog for X.Y.Z`.
+5. Run `.claude/skills/release/scripts/check-release.sh X.Y.Z HEAD` and fix
+   what it reports. It reads the commit, not the working tree, so commit
+   each fix before running it again.
+6. Open a pull request titled `DM-XXXXX: Prepare the X.Y.Z release`.
 
 ## 3. Wait for the user's review, then merge
 
@@ -89,7 +90,8 @@ tag is pushed. Then wait for one of:
 - The user merges it. Go on to step 4.
 - The user tells you to merge it. Merge it as below.
 - The user changes the wording on the branch, or asks you to. After every
-  change, run `check-release.sh X.Y.Z HEAD` again and tell them the result.
+  change, once it is committed and in your clone, run
+  `check-release.sh X.Y.Z HEAD` again and tell them the result.
 
 If the user asked to auto-run the release, merge it as below without
 waiting.
@@ -104,9 +106,9 @@ To merge, first bring the branch up to date:
   back to the user unless the release is auto-run. If a reusable workflow
   changed, go back to step 1 for the new commit.
 
-Then run `check-release.sh X.Y.Z HEAD` once more and merge with
-`gh pr merge <n> --merge --delete-branch` (merge commits only). The
-repository runs no checks on pull requests.
+Commit and push what you changed, then run `check-release.sh X.Y.Z HEAD`
+once more and merge with `gh pr merge <n> --merge --delete-branch` (merge
+commits only). The repository runs no checks on pull requests.
 
 ## 4. Tag, and ask for the approval
 
